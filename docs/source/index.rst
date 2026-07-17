@@ -3,7 +3,9 @@ evidence-fetcher
 
 ``evidence-fetcher`` is an interactive evidence-search and relevance-feedback experiment.
 
-The eventual core workflow will use ``search-smith`` to retrieve candidate evidence and refine future searches from user feedback. This scaffold only establishes the package, documentation, testing, and release infrastructure.
+The current vertical slice fetches web evidence from Brave Search, normalizes the
+provider response, removes duplicate URLs, and exposes the results through a
+Python API and a small command-line interface.
 
 Installation
 ------------
@@ -14,24 +16,63 @@ Install the core package:
 
    pip install evidence-fetcher
 
-The future Streamlit UI extra is reserved:
+Configuration
+-------------
+
+Create a Brave Search API key and expose it as ``BRAVE_SEARCH_API_KEY``:
 
 .. code-block:: console
 
-   pip install "evidence-fetcher[ui]"
+   export BRAVE_SEARCH_API_KEY="..."
 
-The extra currently reserves the dependency; the Streamlit application is not implemented yet.
+Python API
+----------
 
-Usage
------
-
-The package can be imported, but the evidence-search workflow and query-refinement algorithm are intentionally not implemented in this initial scaffold.
+Use :func:`evidence_fetcher.fetch_evidence` to retrieve normalized
+:class:`evidence_fetcher.Evidence` results:
 
 .. code-block:: python
 
-   import evidence_fetcher
+   from evidence_fetcher import fetch_evidence
 
-   print(evidence_fetcher.__version__)
+   results = fetch_evidence("retrieval augmented generation evaluation")
+
+   for evidence in results:
+       print(evidence.title)
+       print(evidence.url)
+       print(evidence.snippet)
+
+CLI
+---
+
+Readable text output:
+
+.. code-block:: console
+
+   evidence-fetcher "retrieval augmented generation evaluation"
+
+JSON output:
+
+.. code-block:: console
+
+   evidence-fetcher "retrieval augmented generation evaluation" --format json
+
+Use ``--limit`` to control the maximum number of results.
+
+Architecture
+------------
+
+The public API is intentionally small: ``fetch_evidence()`` accepts a query and
+returns normalized, deduplicated ``Evidence`` results. Provider-specific HTTP
+requests, credential handling, and response parsing live behind an internal Brave
+Search provider. The provider depends on a small HTTP client protocol, so tests
+and future integrations can inject a mock client instead of using the network.
+
+Package-specific exceptions distinguish configuration errors, request failures,
+and malformed provider responses.
+
+Only Brave Search is implemented in this slice. No Streamlit UI or additional
+search providers are included yet.
 
 Development
 -----------

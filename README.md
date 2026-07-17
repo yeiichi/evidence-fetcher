@@ -2,7 +2,9 @@
 
 `evidence-fetcher` is an interactive evidence-search and relevance-feedback experiment.
 
-The eventual core workflow will use `search-smith` to search for candidate evidence and refine follow-up queries from user feedback. This initial scaffold does not yet implement the search workflow, Streamlit application, or query-refinement algorithm.
+The current vertical slice fetches web evidence from Brave Search, normalizes the
+provider response, removes duplicate URLs, and exposes the results through a
+Python API and a small command-line interface.
 
 ## Installation
 
@@ -12,13 +14,60 @@ Install the core package:
 pip install evidence-fetcher
 ```
 
-The future UI extra is reserved for the Streamlit interface:
+## Configuration
+
+Create a Brave Search API key and expose it as `BRAVE_SEARCH_API_KEY`:
 
 ```bash
-pip install "evidence-fetcher[ui]"
+export BRAVE_SEARCH_API_KEY="..."
 ```
 
-The UI extra currently reserves the dependency only; no Streamlit app is included yet.
+## Python API
+
+```python
+from evidence_fetcher import fetch_evidence
+
+results = fetch_evidence("retrieval augmented generation evaluation")
+
+for evidence in results:
+    print(evidence.title)
+    print(evidence.url)
+    print(evidence.snippet)
+```
+
+`fetch_evidence()` returns typed `Evidence` objects with normalized `title`,
+`url`, `snippet`, `source`, and `rank` fields.
+
+## CLI
+
+Readable text output:
+
+```bash
+evidence-fetcher "retrieval augmented generation evaluation"
+```
+
+JSON output:
+
+```bash
+evidence-fetcher "retrieval augmented generation evaluation" --format json
+```
+
+Use `--limit` to control the maximum number of results.
+
+## Architecture
+
+The public API is intentionally small: `fetch_evidence()` accepts a query and
+returns normalized, deduplicated `Evidence` results. Provider-specific HTTP
+requests, credential handling, and response parsing live behind an internal
+Brave Search provider. The provider depends on a small HTTP client protocol, so
+tests and future integrations can inject a mock client instead of using the
+network.
+
+Package-specific exceptions distinguish configuration errors, request failures,
+and malformed provider responses.
+
+Only Brave Search is implemented in this slice. No Streamlit UI or additional
+search providers are included yet.
 
 ## Development
 
