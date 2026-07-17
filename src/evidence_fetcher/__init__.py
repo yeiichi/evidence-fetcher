@@ -11,7 +11,7 @@ from evidence_fetcher.exceptions import (
 )
 from evidence_fetcher.models import Evidence
 
-__version__ = "0.0.0"
+__version__ = "0.1.0"
 
 __all__ = [
     "Evidence",
