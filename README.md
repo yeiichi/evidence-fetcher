@@ -2,9 +2,10 @@
 
 `evidence-fetcher` is an interactive evidence-search and relevance-feedback experiment.
 
-The current vertical slice fetches web evidence from Brave Search, normalizes the
-provider response, removes duplicate URLs, and exposes the results through a
-Python API and a small command-line interface.
+The current vertical slice fetches candidate web evidence from Brave Search,
+normalizes the provider response, removes duplicate URLs, applies a lightweight
+local relevance ranker, and exposes the results through a Python API and a small
+command-line interface.
 
 ## Installation
 
@@ -63,11 +64,19 @@ Brave Search provider. The provider depends on a small HTTP client protocol, so
 tests and future integrations can inject a mock client instead of using the
 network.
 
+Candidate retrieval and local relevance ranking are separate steps. Brave Search
+retrieves candidate evidence from the web; a replaceable local ranker then orders
+those candidates against the original query. The default ranker is a small
+standard-library TF-IDF implementation over evidence titles and snippets. This
+is the first foundation for Interactive Information Retrieval: the code now has
+a boundary where a later workflow can collect user relevance feedback and rerank
+results, but no interactive feedback loop is implemented yet.
+
 Package-specific exceptions distinguish configuration errors, request failures,
 and malformed provider responses.
 
-Only Brave Search is implemented in this slice. No Streamlit UI or additional
-search providers are included yet.
+Only Brave Search is implemented in this slice. No Streamlit UI, interactive
+feedback CLI, or additional search providers are included yet.
 
 ## Development
 

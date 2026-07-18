@@ -69,6 +69,25 @@ def test_cli_outputs_json(
     ]
 
 
+def test_cli_accepts_existing_text_and_json_invocations(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    calls: list[tuple[str, int]] = []
+
+    def fake_fetch_evidence(query: str, *, limit: int) -> list[Evidence]:
+        calls.append((query, limit))
+        return []
+
+    monkeypatch.setattr("evidence_fetcher.cli.fetch_evidence", fake_fetch_evidence)
+
+    assert main(["search query"]) == 0
+    assert main(["search query", "--format", "json"]) == 0
+
+    assert calls == [("search query", 10), ("search query", 10)]
+    assert capsys.readouterr().out == "[]\n"
+
+
 def test_cli_reports_package_errors(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],

@@ -6,4 +6,9 @@ API reference
 
    evidence_fetcher
    evidence_fetcher.Evidence
+   evidence_fetcher.EvidenceRanker
+   evidence_fetcher.FeedbackLabel
+   evidence_fetcher.RelevanceFeedback
+   evidence_fetcher.SearchSession
+   evidence_fetcher.TfidfEvidenceRanker
    evidence_fetcher.fetch_evidence

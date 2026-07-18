@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 import pytest
@@ -115,6 +115,70 @@ def test_fetch_evidence_removes_duplicate_urls(
     results = fetch_evidence("query", http_client=client)
 
     assert [result.title for result in results] == ["First", "Second"]
+
+
+def test_fetch_evidence_preserves_public_api_with_default_ranker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("BRAVE_SEARCH_API_KEY", "test-key")
+    client = FakeHttpClient(
+        {
+            "web": {
+                "results": [
+                    {
+                        "title": "Gardening calendar",
+                        "url": "https://example.com/garden",
+                        "description": "Plant tomatoes after the last frost.",
+                    },
+                    {
+                        "title": "Retrieval augmented generation evaluation",
+                        "url": "https://example.com/rag",
+                        "description": "Metrics for answers with retrieved evidence.",
+                    },
+                ]
+            }
+        }
+    )
+
+    results = fetch_evidence("retrieval augmented generation", http_client=client)
+
+    assert [result.url for result in results] == [
+        "https://example.com/rag",
+        "https://example.com/garden",
+    ]
+    assert [result.rank for result in results] == [1, 2]
+
+
+def test_fetch_evidence_accepts_replaceable_ranker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class ReverseRanker:
+        def rank(self, query: str, evidence: Sequence[Evidence]) -> list[Evidence]:
+            return list(reversed(evidence))
+
+    monkeypatch.setenv("BRAVE_SEARCH_API_KEY", "test-key")
+    client = FakeHttpClient(
+        {
+            "web": {
+                "results": [
+                    {
+                        "title": "First",
+                        "url": "https://example.com/first",
+                        "description": "",
+                    },
+                    {
+                        "title": "Second",
+                        "url": "https://example.com/second",
+                        "description": "",
+                    },
+                ]
+            }
+        }
+    )
+
+    results = fetch_evidence("query", http_client=client, ranker=ReverseRanker())
+
+    assert [result.title for result in results] == ["Second", "First"]
 
 
 def test_fetch_evidence_requires_credentials(

@@ -9,16 +9,27 @@ from evidence_fetcher.exceptions import (
     EvidenceRequestError,
     EvidenceResponseError,
 )
-from evidence_fetcher.models import Evidence
+from evidence_fetcher.models import (
+    Evidence,
+    FeedbackLabel,
+    RelevanceFeedback,
+    SearchSession,
+)
+from evidence_fetcher.ranking import EvidenceRanker, TfidfEvidenceRanker
 
 __version__ = "0.1.0"
 
 __all__ = [
     "Evidence",
+    "EvidenceRanker",
     "EvidenceConfigurationError",
     "EvidenceFetcherError",
     "EvidenceRequestError",
     "EvidenceResponseError",
+    "FeedbackLabel",
+    "RelevanceFeedback",
+    "SearchSession",
+    "TfidfEvidenceRanker",
     "__version__",
     "fetch_evidence",
 ]

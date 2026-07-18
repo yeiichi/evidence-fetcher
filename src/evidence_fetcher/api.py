@@ -5,6 +5,7 @@ from __future__ import annotations
 from evidence_fetcher._http import SearchHttpClient, UrlLibSearchHttpClient
 from evidence_fetcher._providers.brave import BraveSearchProvider
 from evidence_fetcher.models import Evidence
+from evidence_fetcher.ranking import EvidenceRanker, TfidfEvidenceRanker
 
 
 def fetch_evidence(
@@ -12,6 +13,7 @@ def fetch_evidence(
     *,
     limit: int = 10,
     http_client: SearchHttpClient | None = None,
+    ranker: EvidenceRanker | None = None,
 ) -> list[Evidence]:
     """Fetch normalized, deduplicated evidence for a search query.
 
@@ -27,7 +29,12 @@ def fetch_evidence(
 
     client = http_client if http_client is not None else UrlLibSearchHttpClient()
     provider = BraveSearchProvider(client)
-    return _deduplicate(provider.search(normalized_query, limit=limit), limit=limit)
+    candidates = _deduplicate(
+        provider.search(normalized_query, limit=limit),
+        limit=limit,
+    )
+    evidence_ranker = ranker if ranker is not None else TfidfEvidenceRanker()
+    return evidence_ranker.rank(normalized_query, candidates)[:limit]
 
 
 def _deduplicate(results: list[Evidence], *, limit: int) -> list[Evidence]:
