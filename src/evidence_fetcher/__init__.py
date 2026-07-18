@@ -15,7 +15,11 @@ from evidence_fetcher.models import (
     RelevanceFeedback,
     SearchSession,
 )
-from evidence_fetcher.ranking import EvidenceRanker, TfidfEvidenceRanker
+from evidence_fetcher.ranking import (
+    EvidenceRanker,
+    FeedbackAwareEvidenceRanker,
+    TfidfEvidenceRanker,
+)
 
 __version__ = "0.1.0"
 
@@ -26,6 +30,7 @@ __all__ = [
     "EvidenceFetcherError",
     "EvidenceRequestError",
     "EvidenceResponseError",
+    "FeedbackAwareEvidenceRanker",
     "FeedbackLabel",
     "RelevanceFeedback",
     "SearchSession",

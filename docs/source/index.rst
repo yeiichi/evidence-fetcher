@@ -74,14 +74,22 @@ retrieves candidate evidence from the web; a replaceable local ranker then order
 those candidates against the original query. The default ranker is a small
 standard-library TF-IDF implementation over evidence titles and snippets. This is
 the first foundation for Interactive Information Retrieval: the code now has a
-boundary where a later workflow can collect user relevance feedback and rerank
-results, but no interactive feedback loop is implemented yet.
+boundary where a workflow can collect user relevance feedback and rerank results.
+
+Feedback-aware reranking is available through the Python/domain layer. A
+``SearchSession`` retains the original query, candidate evidence, current ranked
+results, and accumulated ``RelevanceFeedback`` entries keyed by evidence URL. The
+TF-IDF ranker applies a lightweight Rocchio-style query update: it keeps the
+original query vector, moves it toward evidence marked ``MORE`` or ``RELEVANT``,
+moves it away from evidence marked ``LESS`` or ``IRRELEVANT``, and records
+``UNSURE`` without changing ranking. The command-line interface does not yet
+implement an interactive feedback loop.
 
 Package-specific exceptions distinguish configuration errors, request failures,
 and malformed provider responses.
 
 Only Brave Search is implemented in this slice. No Streamlit UI, interactive
-feedback CLI, or additional search providers are included yet.
+feedback CLI, persistence, or additional search providers are included yet.
 
 Development
 -----------
