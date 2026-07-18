@@ -55,6 +55,53 @@ evidence-fetcher "retrieval augmented generation evaluation" --format json
 
 Use `--limit` to control the maximum number of results.
 
+Interactive relevance feedback:
+
+```bash
+evidence-fetcher "retrieval augmented generation evaluation" --interactive
+```
+
+Interactive mode performs the same initial search, then lets you mark displayed
+results and request a local rerank. Ordinary text and JSON commands are
+unchanged and remain non-interactive. Interactive mode is text-only; combining
+`--interactive` with `--format json` is rejected.
+
+Supported interactive commands:
+
+```text
+more 1 3
+less 4
+irrelevant 5
+unsure 2
+show
+help
+done
+```
+
+Result numbers are presentation-only positions in the currently displayed list.
+Feedback is stored against each evidence URL, and after `show` the same number
+may refer to a different result.
+
+Example session:
+
+```text
+$ evidence-fetcher "retrieval augmented generation evaluation" --interactive
+Interactive relevance feedback. Type 'help' for commands.
+1. Result title
+   https://example.com/page
+   Short snippet...
+> more 1
+recorded more: 1
+> irrelevant 3
+recorded irrelevant: 3
+> show
+Updated ranking from accumulated feedback:
+1. Result title
+   https://example.com/page
+   Short snippet...
+> done
+```
+
 ## Architecture
 
 The public API is intentionally small: `fetch_evidence()` accepts a query and
@@ -78,14 +125,15 @@ results, and accumulated `RelevanceFeedback` entries keyed by evidence URL. The
 TF-IDF ranker applies a lightweight Rocchio-style query update: it keeps the
 original query vector, moves it toward evidence marked `MORE` or `RELEVANT`,
 moves it away from evidence marked `LESS` or `IRRELEVANT`, and records `UNSURE`
-without changing ranking. The command-line interface does not yet implement an
-interactive feedback loop.
+without changing ranking. The interactive CLI records feedback and reranks only
+over the original candidate set; it does not retrieve new Brave results, expand
+the query, or persist a session across invocations.
 
 Package-specific exceptions distinguish configuration errors, request failures,
 and malformed provider responses.
 
-Only Brave Search is implemented in this slice. No Streamlit UI, interactive
-feedback CLI, persistence, or additional search providers are included yet.
+Only Brave Search is implemented in this slice. No Streamlit UI, persistence, or
+additional search providers are included yet.
 
 ## Development
 

@@ -101,3 +101,263 @@ def test_cli_reports_package_errors(
 
     assert exit_code == 1
     assert capsys.readouterr().err == "evidence-fetcher: missing key\n"
+
+
+def test_interactive_starts_loop(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(
+        "evidence_fetcher.cli.fetch_evidence",
+        lambda query, *, limit: _interactive_evidence(),
+    )
+
+    exit_code = main(["search query", "--interactive"], input_func=_inputs("done"))
+
+    assert exit_code == 0
+    assert "Interactive relevance feedback." in capsys.readouterr().out
+
+
+def test_interactive_more_then_show_updates_ranking(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    calls = 0
+
+    def fake_fetch_evidence(query: str, *, limit: int) -> list[Evidence]:
+        nonlocal calls
+        calls += 1
+        return _interactive_evidence()
+
+    monkeypatch.setattr("evidence_fetcher.cli.fetch_evidence", fake_fetch_evidence)
+
+    exit_code = main(
+        ["search query", "--interactive"],
+        input_func=_inputs("more 2", "show", "done"),
+    )
+
+    output = capsys.readouterr().out
+    updated = output.split("Updated ranking from accumulated feedback:", maxsplit=1)[1]
+    assert exit_code == 0
+    assert "1. Python packaging guide" in updated
+    assert calls == 1
+
+
+def test_interactive_accepts_multiple_result_numbers(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(
+        "evidence_fetcher.cli.fetch_evidence",
+        lambda query, *, limit: _interactive_evidence(),
+    )
+
+    exit_code = main(
+        ["search query", "--interactive"],
+        input_func=_inputs("more 1 3", "done"),
+    )
+
+    assert exit_code == 0
+    assert "recorded more: 1 3" in capsys.readouterr().out
+
+
+def test_interactive_accumulates_feedback_across_commands(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(
+        "evidence_fetcher.cli.fetch_evidence",
+        lambda query, *, limit: _interactive_evidence(),
+    )
+
+    exit_code = main(
+        ["search query", "--interactive"],
+        input_func=_inputs("more 2", "irrelevant 3", "show", "done"),
+    )
+
+    output = capsys.readouterr().out
+    updated = output.split("Updated ranking from accumulated feedback:", maxsplit=1)[1]
+    assert exit_code == 0
+    assert "recorded more: 2" in output
+    assert "recorded irrelevant: 3" in output
+    assert updated.index("Python packaging guide") < updated.index("Gardening calendar")
+
+
+def test_interactive_invalid_command_does_not_terminate(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(
+        "evidence_fetcher.cli.fetch_evidence",
+        lambda query, *, limit: _interactive_evidence(),
+    )
+
+    exit_code = main(
+        ["search query", "--interactive"],
+        input_func=_inputs("wat", "", "done"),
+    )
+
+    assert exit_code == 0
+    assert "error: unknown command: wat" in capsys.readouterr().out
+
+
+def test_interactive_rejects_out_of_range_positions(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(
+        "evidence_fetcher.cli.fetch_evidence",
+        lambda query, *, limit: _interactive_evidence(),
+    )
+
+    exit_code = main(
+        ["search query", "--interactive"],
+        input_func=_inputs("more 99", "done"),
+    )
+
+    assert exit_code == 0
+    assert "error: result number out of range: 99" in capsys.readouterr().out
+
+
+def test_interactive_handles_duplicate_positions_consistently(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(
+        "evidence_fetcher.cli.fetch_evidence",
+        lambda query, *, limit: _interactive_evidence(),
+    )
+
+    exit_code = main(
+        ["search query", "--interactive"],
+        input_func=_inputs("more 1 1 2", "done"),
+    )
+
+    assert exit_code == 0
+    assert "recorded more: 1 2" in capsys.readouterr().out
+
+
+def test_interactive_help_displays_commands(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(
+        "evidence_fetcher.cli.fetch_evidence",
+        lambda query, *, limit: _interactive_evidence(),
+    )
+
+    exit_code = main(
+        ["search query", "--interactive"],
+        input_func=_inputs("help", "done"),
+    )
+
+    output = capsys.readouterr().out
+    assert exit_code == 0
+    assert "more N..." in output
+    assert "show" in output
+    assert "done" in output
+
+
+def test_interactive_done_exits_successfully(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "evidence_fetcher.cli.fetch_evidence",
+        lambda query, *, limit: _interactive_evidence(),
+    )
+
+    assert main(["search query", "--interactive"], input_func=_inputs("done")) == 0
+
+
+def test_interactive_eof_exits_cleanly(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def eof_input(prompt: str) -> str:
+        raise EOFError
+
+    monkeypatch.setattr(
+        "evidence_fetcher.cli.fetch_evidence",
+        lambda query, *, limit: _interactive_evidence(),
+    )
+
+    assert main(["search query", "--interactive"], input_func=eof_input) == 0
+
+
+def test_interactive_json_combination_is_rejected(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def fail_fetch_evidence(query: str, *, limit: int) -> list[Evidence]:
+        raise AssertionError("fetch_evidence should not be called")
+
+    monkeypatch.setattr("evidence_fetcher.cli.fetch_evidence", fail_fetch_evidence)
+
+    exit_code = main(["search query", "--interactive", "--format", "json"])
+
+    assert exit_code == 2
+    assert "--interactive cannot be combined" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("line", "message"),
+    [
+        ("more", "more requires at least one result number"),
+        ("less abc", "not a result number: abc"),
+        ("irrelevant 0", "result number must be positive: 0"),
+        ("unsure -1", "result number must be positive: -1"),
+        ("show 1", "show does not accept result numbers"),
+    ],
+)
+def test_interactive_reports_invalid_feedback_input(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    line: str,
+    message: str,
+) -> None:
+    monkeypatch.setattr(
+        "evidence_fetcher.cli.fetch_evidence",
+        lambda query, *, limit: _interactive_evidence(),
+    )
+
+    exit_code = main(
+        ["search query", "--interactive"],
+        input_func=_inputs(line, "done"),
+    )
+
+    assert exit_code == 0
+    assert f"error: {message}" in capsys.readouterr().out
+
+
+def _inputs(*lines: str):
+    values = iter(lines)
+
+    def input_func(prompt: str) -> str:
+        return next(values)
+
+    return input_func
+
+
+def _interactive_evidence() -> list[Evidence]:
+    return [
+        Evidence(
+            title="Python tutorial",
+            url="https://example.com/tutorial",
+            snippet="Language syntax and beginner examples.",
+            source="brave",
+            rank=1,
+        ),
+        Evidence(
+            title="Python packaging guide",
+            url="https://example.com/packaging",
+            snippet="Build wheels and publish Python distributions.",
+            source="brave",
+            rank=2,
+        ),
+        Evidence(
+            title="Gardening calendar",
+            url="https://example.com/gardening",
+            snippet="Plant tomatoes after the last frost.",
+            source="brave",
+            rank=3,
+        ),
+    ]
