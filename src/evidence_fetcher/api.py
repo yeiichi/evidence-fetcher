@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from evidence_fetcher._http import SearchHttpClient, UrlLibSearchHttpClient
 from evidence_fetcher._providers.brave import BraveSearchProvider
-from evidence_fetcher.models import Evidence
+from evidence_fetcher.models import Evidence, _canonical_url_key
 from evidence_fetcher.ranking import EvidenceRanker, TfidfEvidenceRanker
 
 
@@ -51,7 +51,3 @@ def _deduplicate(results: list[Evidence], *, limit: int) -> list[Evidence]:
             break
 
     return deduplicated
-
-
-def _canonical_url_key(url: str) -> str:
-    return url.rstrip("/").casefold()

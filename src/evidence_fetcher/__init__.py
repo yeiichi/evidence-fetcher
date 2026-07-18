@@ -20,6 +20,7 @@ from evidence_fetcher.ranking import (
     FeedbackAwareEvidenceRanker,
     TfidfEvidenceRanker,
 )
+from evidence_fetcher.refinement import QueryRefiner, TfidfQueryRefiner
 
 __version__ = "0.1.0"
 
@@ -33,8 +34,10 @@ __all__ = [
     "FeedbackAwareEvidenceRanker",
     "FeedbackLabel",
     "RelevanceFeedback",
+    "QueryRefiner",
     "SearchSession",
     "TfidfEvidenceRanker",
+    "TfidfQueryRefiner",
     "__version__",
     "fetch_evidence",
 ]

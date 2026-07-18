@@ -12,6 +12,7 @@ from typing import TextIO
 from evidence_fetcher import fetch_evidence
 from evidence_fetcher.exceptions import EvidenceFetcherError
 from evidence_fetcher.models import Evidence, FeedbackLabel, SearchSession
+from evidence_fetcher.refinement import QueryRefiner, TfidfQueryRefiner
 
 _FEEDBACK_COMMANDS = {
     "more": FeedbackLabel.MORE,
@@ -26,6 +27,7 @@ _HELP_TEXT = """Commands:
   irrelevant N...  mark displayed results as irrelevant
   unsure N...      record uncertainty without changing ranking
   show             rerank using accumulated feedback and show results
+  expand           search once with a refined query and merge new results
   help             show this help
   done             exit
 """
@@ -41,11 +43,13 @@ def main(
     argv: Sequence[str] | None = None,
     *,
     input_func: Callable[[str], str] | None = None,
+    fetch_func: Callable[[str, int], list[Evidence]] | None = None,
     output: TextIO | None = None,
     error: TextIO | None = None,
 ) -> int:
     out = output if output is not None else sys.stdout
     err = error if error is not None else sys.stderr
+    evidence_fetcher = fetch_func if fetch_func is not None else _fetch_evidence
     parser = argparse.ArgumentParser(prog="evidence-fetcher")
     parser.add_argument("query", help="search query")
     parser.add_argument(
@@ -75,7 +79,7 @@ def main(
         return 2
 
     try:
-        evidence = fetch_evidence(args.query, limit=args.limit)
+        evidence = evidence_fetcher(args.query, args.limit)
     except (EvidenceFetcherError, ValueError) as exc:
         print(f"evidence-fetcher: {exc}", file=err)
         return 1
@@ -89,6 +93,8 @@ def main(
         return _run_interactive_session(
             session,
             input_func=input_func if input_func is not None else input,
+            fetch_func=evidence_fetcher,
+            limit=args.limit,
             output=out,
         )
 
@@ -104,9 +110,13 @@ def _run_interactive_session(
     session: SearchSession,
     *,
     input_func: Callable[[str], str],
+    fetch_func: Callable[[str, int], list[Evidence]],
+    limit: int,
     output: TextIO,
+    query_refiner: QueryRefiner | None = None,
 ) -> int:
     current = session.ranked_results
+    refiner = query_refiner if query_refiner is not None else TfidfQueryRefiner()
     print("Interactive relevance feedback. Type 'help' for commands.", file=output)
     _print_evidence(current, output=output, presentation_numbers=True)
 
@@ -136,6 +146,33 @@ def _run_interactive_session(
             print("Updated ranking from accumulated feedback:", file=output)
             _print_evidence(current, output=output, presentation_numbers=True)
             continue
+        if command == "expand":
+            try:
+                refined_query = refiner.refine(
+                    session.query,
+                    session.candidates,
+                    session.feedback,
+                )
+            except ValueError as exc:
+                print(f"error: {exc}", file=output)
+                continue
+
+            print("Searching with refined query:", file=output)
+            print(refined_query, file=output)
+            try:
+                new_evidence = fetch_func(refined_query, limit)
+            except (EvidenceFetcherError, ValueError) as exc:
+                print(f"error: expansion failed: {exc}", file=output)
+                continue
+
+            before_count = len(session.candidates)
+            session = session.with_evidence(new_evidence).rerank()
+            current = session.ranked_results
+            added_count = len(session.candidates) - before_count
+            print(f"Added {added_count} new results.", file=output)
+            print("Updated ranking:", file=output)
+            _print_evidence(current, output=output, presentation_numbers=True)
+            continue
 
         if isinstance(command, str):
             raise AssertionError(f"unsupported interactive command: {command}")
@@ -160,7 +197,7 @@ def _parse_interactive_command(
         return None
 
     command = parts[0].casefold()
-    if command in {"done", "help", "show"}:
+    if command in {"done", "help", "show", "expand"}:
         if len(parts) > 1:
             raise ValueError(f"{command} does not accept result numbers")
         return command
@@ -215,3 +252,7 @@ def _print_evidence(
         print(f"   {item.url}", file=output)
         if item.snippet:
             print(f"   {item.snippet}", file=output)
+
+
+def _fetch_evidence(query: str, limit: int) -> list[Evidence]:
+    return fetch_evidence(query, limit=limit)

@@ -62,9 +62,10 @@ evidence-fetcher "retrieval augmented generation evaluation" --interactive
 ```
 
 Interactive mode performs the same initial search, then lets you mark displayed
-results and request a local rerank. Ordinary text and JSON commands are
-unchanged and remain non-interactive. Interactive mode is text-only; combining
-`--interactive` with `--format json` is rejected.
+results, request a local rerank, or explicitly expand retrieval with a refined
+query. Ordinary text and JSON commands are unchanged and remain non-interactive.
+Interactive mode is text-only; combining `--interactive` with `--format json` is
+rejected.
 
 Supported interactive commands:
 
@@ -74,6 +75,7 @@ less 4
 irrelevant 5
 unsure 2
 show
+expand
 help
 done
 ```
@@ -81,6 +83,13 @@ done
 Result numbers are presentation-only positions in the currently displayed list.
 Feedback is stored against each evidence URL, and after `show` the same number
 may refer to a different result.
+
+`show` reranks only the current candidate set using accumulated feedback.
+`expand` builds a deterministic lexical query from the original query and
+feedback-marked evidence, performs one additional Brave retrieval, merges any
+new URLs into the session, preserves accumulated feedback, and reranks the
+expanded candidate set. Expansion is always user-triggered; feedback commands do
+not automatically run new searches.
 
 Example session:
 
@@ -96,6 +105,14 @@ recorded more: 1
 recorded irrelevant: 3
 > show
 Updated ranking from accumulated feedback:
+1. Result title
+   https://example.com/page
+   Short snippet...
+> expand
+Searching with refined query:
+retrieval augmented generation evaluation benchmark faithfulness
+Added 4 new results.
+Updated ranking:
 1. Result title
    https://example.com/page
    Short snippet...
@@ -125,9 +142,16 @@ results, and accumulated `RelevanceFeedback` entries keyed by evidence URL. The
 TF-IDF ranker applies a lightweight Rocchio-style query update: it keeps the
 original query vector, moves it toward evidence marked `MORE` or `RELEVANT`,
 moves it away from evidence marked `LESS` or `IRRELEVANT`, and records `UNSURE`
-without changing ranking. The interactive CLI records feedback and reranks only
-over the original candidate set; it does not retrieve new Brave results, expand
-the query, or persist a session across invocations.
+without changing ranking.
+
+Feedback-informed retrieval expansion is separate from local reranking. The
+default query refiner tokenizes the original query and feedback-marked evidence,
+removes small stop words, scores candidate expansion terms lexically with TF-IDF,
+avoids duplicating original query terms, suppresses terms associated mainly with
+irrelevant evidence, and appends up to four useful terms. The refined query is
+printed before each `expand` retrieval. Expansion does not persist a session
+across invocations, run in the background, use an LLM, or send feedback anywhere
+except the explicit refined Brave query.
 
 Package-specific exceptions distinguish configuration errors, request failures,
 and malformed provider responses.
