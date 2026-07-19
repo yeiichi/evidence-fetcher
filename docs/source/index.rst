@@ -60,6 +60,24 @@ JSON output:
 
 Use ``--limit`` to control the maximum number of results.
 
+Streamlit UI
+------------
+
+Install the optional UI extra:
+
+.. code-block:: console
+
+   pip install "evidence-fetcher[ui]"
+
+Launch the Streamlit review app:
+
+.. code-block:: console
+
+   evidence-fetcher-ui
+
+The UI uses the same Brave-backed retrieval, local reranking, relevance feedback,
+and explicit expansion workflow as the CLI.
+
 Interactive relevance feedback:
 
 .. code-block:: console
@@ -162,8 +180,8 @@ except the explicit refined Brave query.
 Package-specific exceptions distinguish configuration errors, request failures,
 and malformed provider responses.
 
-Only Brave Search is implemented in this slice. No Streamlit UI, persistence, or
-additional search providers are included yet.
+Only Brave Search is implemented in this slice. No persistence or additional
+search providers are included yet.
 
 Development
 -----------

@@ -28,6 +28,11 @@ classifiers = [
 ]
 dependencies = []
 
+[project.optional-dependencies]
+ui = [
+    "streamlit>=1.37",
+]
+
 [project.urls]
 Homepage = "https://github.com/yeiichi/evidence-fetcher"
 Documentation = "https://evidence-fetcher.readthedocs.io/"
@@ -36,6 +41,7 @@ Issues = "https://github.com/yeiichi/evidence-fetcher/issues"
 
 [project.scripts]
 evidence-fetcher = "evidence_fetcher.cli:main"
+evidence-fetcher-ui = "evidence_fetcher.streamlit_launcher:main"
 
 [dependency-groups]
 dev = [
