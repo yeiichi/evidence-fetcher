@@ -26,11 +26,20 @@ _HELP_TEXT = """Commands:
   less N...        mark displayed results as less relevant
   irrelevant N...  mark displayed results as irrelevant
   unsure N...      record uncertainty without changing ranking
-  show             rerank using accumulated feedback and show results
+  show, rerank     rerank using accumulated feedback and show results
   expand           search once with a refined query and merge new results
-  help             show this help
-  done             exit
+  help, ?          show this help
+  done, quit, exit, q  exit the session
 """
+
+
+_COMMAND_ALIASES = {
+    "?": "help",
+    "exit": "done",
+    "q": "done",
+    "quit": "done",
+    "rerank": "show",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,12 +126,16 @@ def _run_interactive_session(
 ) -> int:
     current = session.ranked_results
     refiner = query_refiner if query_refiner is not None else TfidfQueryRefiner()
+    if not current:
+        print("No evidence results found.", file=output)
+        return 0
+
     print("Interactive relevance feedback. Type 'help' for commands.", file=output)
     _print_evidence(current, output=output, presentation_numbers=True)
 
     while True:
         try:
-            line = input_func("> ")
+            line = input_func(_prompt(current, session.feedback))
         except (EOFError, KeyboardInterrupt):
             print(file=output)
             return 0
@@ -169,7 +182,7 @@ def _run_interactive_session(
             session = session.with_evidence(new_evidence).rerank()
             current = session.ranked_results
             added_count = len(session.candidates) - before_count
-            print(f"Added {added_count} new results.", file=output)
+            print(f"Added {_result_count(added_count)}.", file=output)
             print("Updated ranking:", file=output)
             _print_evidence(current, output=output, presentation_numbers=True)
             continue
@@ -186,7 +199,11 @@ def _run_interactive_session(
         for url in urls:
             session = session.with_feedback(url, command.label)
         positions = " ".join(str(position) for position in command.positions)
-        print(f"recorded {command.label.value}: {positions}", file=output)
+        print(
+            f"recorded {command.label.value}: {positions} "
+            f"({_feedback_count(len(session.feedback))} total)",
+            file=output,
+        )
 
 
 def _parse_interactive_command(
@@ -196,17 +213,18 @@ def _parse_interactive_command(
     if not parts:
         return None
 
-    command = parts[0].casefold()
+    raw_command = parts[0].casefold()
+    command = _COMMAND_ALIASES.get(raw_command, raw_command)
     if command in {"done", "help", "show", "expand"}:
         if len(parts) > 1:
-            raise ValueError(f"{command} does not accept result numbers")
+            raise ValueError(f"{raw_command} does not accept result numbers")
         return command
 
-    label = _FEEDBACK_COMMANDS.get(command)
+    label = _FEEDBACK_COMMANDS.get(raw_command)
     if label is None:
         raise ValueError(f"unknown command: {parts[0]}")
     if len(parts) == 1:
-        raise ValueError(f"{command} requires at least one result number")
+        raise ValueError(f"{raw_command} requires at least one result number")
 
     return _FeedbackCommand(label=label, positions=_parse_positions(parts[1:]))
 
@@ -256,3 +274,19 @@ def _print_evidence(
 
 def _fetch_evidence(query: str, limit: int) -> list[Evidence]:
     return fetch_evidence(query, limit=limit)
+
+
+def _prompt(
+    displayed_results: Sequence[Evidence],
+    feedback: Sequence[object],
+) -> str:
+    return f"[{len(displayed_results)} results, {_feedback_count(len(feedback))}] > "
+
+
+def _feedback_count(count: int) -> str:
+    noun = "item" if count == 1 else "items"
+    return f"{count} feedback {noun}"
+
+
+def _result_count(count: int) -> str:
+    return f"{count} new result" if count == 1 else f"{count} new results"

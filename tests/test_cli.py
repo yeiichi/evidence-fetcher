@@ -259,6 +259,87 @@ def test_interactive_help_displays_commands(
     assert "done" in output
 
 
+def test_interactive_accepts_help_alias(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(
+        "evidence_fetcher.cli.fetch_evidence",
+        lambda query, *, limit: _interactive_evidence(),
+    )
+
+    exit_code = main(
+        ["search query", "--interactive"],
+        input_func=_inputs("?", "q"),
+    )
+
+    output = capsys.readouterr().out
+    assert exit_code == 0
+    assert "Commands:" in output
+    assert "help, ?" in output
+
+
+def test_interactive_accepts_rerank_alias(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(
+        "evidence_fetcher.cli.fetch_evidence",
+        lambda query, *, limit: _interactive_evidence(),
+    )
+
+    exit_code = main(
+        ["search query", "--interactive"],
+        input_func=_inputs("more 2", "rerank", "quit"),
+    )
+
+    output = capsys.readouterr().out
+    assert exit_code == 0
+    assert "Updated ranking from accumulated feedback:" in output
+
+
+def test_interactive_prompt_shows_result_and_feedback_counts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    prompts: list[str] = []
+    commands = iter(("more 2", "done"))
+
+    def input_func(prompt: str) -> str:
+        prompts.append(prompt)
+        return next(commands)
+
+    monkeypatch.setattr(
+        "evidence_fetcher.cli.fetch_evidence",
+        lambda query, *, limit: _interactive_evidence(),
+    )
+
+    exit_code = main(["search query", "--interactive"], input_func=input_func)
+
+    assert exit_code == 0
+    assert prompts == [
+        "[3 results, 0 feedback items] > ",
+        "[3 results, 1 feedback item] > ",
+    ]
+
+
+def test_interactive_empty_results_exits_explicitly(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def fail_input(prompt: str) -> str:
+        raise AssertionError("input should not be requested")
+
+    monkeypatch.setattr(
+        "evidence_fetcher.cli.fetch_evidence",
+        lambda query, *, limit: [],
+    )
+
+    exit_code = main(["search query", "--interactive"], input_func=fail_input)
+
+    assert exit_code == 0
+    assert capsys.readouterr().out == "No evidence results found.\n"
+
+
 def test_interactive_done_exits_successfully(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -439,7 +520,7 @@ def test_interactive_duplicate_expansion_results_are_not_displayed_twice(
 
     output = capsys.readouterr().out
     assert exit_code == 0
-    assert "Added 1 new results." in output
+    assert "Added 1 new result." in output
     assert output.count("https://example.com/tutorial") == 2
 
 
