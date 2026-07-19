@@ -22,7 +22,7 @@ from evidence_fetcher.ranking import (
 )
 from evidence_fetcher.refinement import QueryRefiner, TfidfQueryRefiner
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "Evidence",
