@@ -95,7 +95,7 @@ class TfidfQueryRefiner:
                 case FeedbackLabel.MORE | FeedbackLabel.RELEVANT:
                     positive_weights.update(weights)
                 case FeedbackLabel.LESS:
-                    positive_weights.update(
+                    negative_weights.update(
                         {term: weight * 0.25 for term, weight in weights.items()}
                     )
                 case FeedbackLabel.IRRELEVANT:

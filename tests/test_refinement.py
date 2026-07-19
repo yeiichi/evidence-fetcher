@@ -47,6 +47,29 @@ def test_irrelevant_feedback_suppresses_associated_terms() -> None:
     assert "shopping" not in refined
 
 
+def test_less_feedback_suppresses_associated_terms() -> None:
+    refiner = TfidfQueryRefiner(max_terms=10)
+
+    refined = refiner.refine(
+        "retrieval augmented generation evaluation",
+        _refinement_evidence(),
+        [
+            RelevanceFeedback(
+                url="https://example.com/rag",
+                label=FeedbackLabel.MORE,
+            ),
+            RelevanceFeedback(
+                url="https://example.com/spam",
+                label=FeedbackLabel.LESS,
+            ),
+        ],
+    )
+
+    assert "coupons" not in refined
+    assert "shopping" not in refined
+    assert "discounts" not in refined
+
+
 def test_unsure_feedback_does_not_influence_refinement() -> None:
     refiner = TfidfQueryRefiner(max_terms=4)
     evidence = _refinement_evidence()
