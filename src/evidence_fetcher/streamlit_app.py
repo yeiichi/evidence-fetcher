@@ -16,6 +16,10 @@ _INSTRUCTION_TEXT = (
     "Use the sidebar to search, then mark results to teach the reranker what to "
     "prioritize."
 )
+_DOCS_LINK_TEXT = (
+    "Read the full documentation: "
+    "[evidence-fetcher docs](https://evidence-fetcher.readthedocs.io/en/latest/)."
+)
 _RESULT_ACTIONS_TEXT = (
     "After marking results, rerank the current list or expand the search with a "
     "feedback-refined query."
@@ -34,6 +38,7 @@ def main() -> None:
     st.title("Evidence Fetcher")
     st.caption("Interactive relevance feedback for Brave evidence search.")
     st.caption(_INSTRUCTION_TEXT)
+    st.markdown(_DOCS_LINK_TEXT)
 
     with st.sidebar:
         st.header("Search")

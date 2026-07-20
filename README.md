@@ -1,11 +1,24 @@
 # evidence-fetcher
 
+[![PyPI](https://img.shields.io/pypi/v/evidence-fetcher.svg)](https://pypi.org/project/evidence-fetcher/)
+[![Python](https://img.shields.io/pypi/pyversions/evidence-fetcher.svg)](https://pypi.org/project/evidence-fetcher/)
+[![License](https://img.shields.io/pypi/l/evidence-fetcher.svg)](https://github.com/yeiichi/evidence-fetcher/blob/main/LICENSE)
+
 `evidence-fetcher` is an interactive evidence-search and relevance-feedback experiment.
 
 The current vertical slice fetches candidate web evidence from Brave Search,
 normalizes the provider response, removes duplicate URLs, applies a lightweight
 local relevance ranker, and exposes the results through a Python API and a small
 command-line interface.
+
+The feedback-aware reranking is based on a Rocchio-style relevance feedback
+algorithm over TF-IDF vectors.
+
+Because Interactive Information Retrieval can amplify the feedback you provide,
+it should be used with care. The goal is to condense useful evidence from search
+results, not to cherry-pick sources that only support a preferred conclusion.
+Reviewers should keep contrary, ambiguous, and low-confidence evidence visible
+when it matters to the question.
 
 ## Installation
 
@@ -177,6 +190,14 @@ and malformed provider responses.
 
 Only Brave Search is implemented in this slice. No persistence or additional
 search providers are included yet.
+
+### IIR review caution
+
+Interactive feedback can make evidence review faster, but it can also drift
+toward cherry-picking if the reviewer marks only convenient sources as useful.
+Treat reranking and expansion as prioritization aids. They do not replace
+balanced judgment, source quality checks, or deliberate review of evidence that
+complicates the initial hypothesis.
 
 ## Development
 

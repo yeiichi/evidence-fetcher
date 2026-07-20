@@ -7,6 +7,7 @@ from typing import Any
 
 from evidence_fetcher.models import FeedbackLabel, RelevanceFeedback
 from evidence_fetcher.streamlit_app import (
+    _DOCS_LINK_TEXT,
     _INSTRUCTION_TEXT,
     _feedback_button_type,
     _feedback_count,
@@ -34,6 +35,7 @@ class _FakeStreamlit:
         self.session_state: dict[str, object] = {}
         self.caption_messages: list[str] = []
         self.info_messages: list[str] = []
+        self.markdown_messages: list[str] = []
 
     def __getattr__(self, _name: str) -> Any:
         return self._noop
@@ -56,6 +58,9 @@ class _FakeStreamlit:
     def info(self, message: str) -> None:
         self.info_messages.append(message)
 
+    def markdown(self, message: str) -> None:
+        self.markdown_messages.append(message)
+
 
 def test_streamlit_is_optional_ui_extra() -> None:
     with open("pyproject.toml", "rb") as pyproject:
@@ -72,6 +77,7 @@ def test_streamlit_script_invokes_main_when_run_directly(monkeypatch: Any) -> No
     runpy.run_path(str(_app_path()), run_name="__main__")
 
     assert _INSTRUCTION_TEXT in fake_streamlit.caption_messages
+    assert _DOCS_LINK_TEXT in fake_streamlit.markdown_messages
     assert fake_streamlit.info_messages == ["Run a search to review evidence results."]
 
 
