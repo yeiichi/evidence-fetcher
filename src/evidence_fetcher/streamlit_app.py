@@ -12,6 +12,19 @@ from evidence_fetcher.models import Evidence, FeedbackLabel, SearchSession
 from evidence_fetcher.refinement import TfidfQueryRefiner
 
 _SESSION_KEY = "evidence_fetcher_session"
+_INSTRUCTION_TEXT = (
+    "Use the sidebar to search, then mark results to teach the reranker what to "
+    "prioritize."
+)
+_RESULT_ACTIONS_TEXT = (
+    "After marking results, rerank the current list or expand the search with a "
+    "feedback-refined query."
+)
+_RERANK_HELP = "Reorder the current results using the feedback you marked below."
+_EXPAND_HELP = (
+    "Create a refined query from your feedback, fetch more results, and rerank "
+    "the expanded list."
+)
 
 
 def main() -> None:
@@ -20,6 +33,7 @@ def main() -> None:
     st.set_page_config(page_title="evidence-fetcher", layout="wide")
     st.title("Evidence Fetcher")
     st.caption("Interactive relevance feedback for Brave evidence search.")
+    st.caption(_INSTRUCTION_TEXT)
 
     with st.sidebar:
         st.header("Search")
@@ -88,11 +102,20 @@ def _render_session(st: Any, session: SearchSession, limit: int) -> None:
     metric_cols[1].metric("Feedback", _feedback_count(feedback_count))
     metric_cols[2].metric("Candidates", len(session.candidates))
 
+    st.caption(_RESULT_ACTIONS_TEXT)
     action_cols = st.columns([1, 1, 4])
-    if action_cols[0].button("Rerank"):
+    if action_cols[0].button(
+        "Rerank results",
+        help=_RERANK_HELP,
+        icon=":material/sort:",
+    ):
         _save_session(st, session.rerank())
         st.rerun()
-    if action_cols[1].button("Expand"):
+    if action_cols[1].button(
+        "Expand search",
+        help=_EXPAND_HELP,
+        icon=":material/travel_explore:",
+    ):
         _expand(st, session, limit)
 
     for index, item in enumerate(session.ranked_results, start=1):
@@ -154,6 +177,7 @@ def _render_evidence(
             if column.button(
                 feedback_label.value,
                 key=f"feedback-{index}-{feedback_label.value}",
+                type=_feedback_button_type(label, feedback_label),
             ):
                 _save_session(st, session.with_feedback(evidence.url, feedback_label))
                 st.rerun()
@@ -187,3 +211,16 @@ def _label_caption(label: FeedbackLabel | None) -> str:
     if label is None:
         return "unmarked"
     return label.value
+
+
+def _feedback_button_type(
+    selected_label: FeedbackLabel | None,
+    button_label: FeedbackLabel,
+) -> str:
+    if selected_label == button_label:
+        return "primary"
+    return "secondary"
+
+
+if __name__ == "__main__":
+    main()
